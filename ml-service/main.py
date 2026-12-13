@@ -149,7 +149,6 @@ def rank_providers(request: RankRequest):
 def analyse_sentiment(request: SentimentRequest):
     """
     Simple keyword-based sentiment analysis for reviews.
-    In Phase 6 this could be upgraded to a trained classifier.
     
     Returns a score from -1 (very negative) to 1 (very positive).
     """

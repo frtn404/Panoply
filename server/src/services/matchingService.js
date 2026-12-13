@@ -36,11 +36,27 @@ const calculateScore = (rating, completedJobs, distanceKm) => {
 };
 
 // ── Main matching function ─────────────────────────────────
+const CATEGORY_MAP = {
+  'electrical': 'Electrical',
+  'plumbing':   'Plumbing',
+  'cleaning':   'Cleaning',
+  'ac repair':  'AC_Repair',
+  'ac_repair':  'AC_Repair',
+  'carpentry':  'Carpentry',
+  'generator':  'Generator',
+  'solar':      'Solar',
+  'painting':   'Painting',
+};
+
 const findMatchingProviders = async (category, customerLat, customerLon) => {
-    // Stage 1 — Rule-based filtering
+    const enumCategory = CATEGORY_MAP[category.toLowerCase()];
+    if (!enumCategory) {
+        throw new Error(`Unknown category: ${category}`);
+    }
+
     const providers = await prisma.providerProfile.findMany({
         where: {
-            category:    category,
+            category: enumCategory,  // ← now passes a valid enum
             isAvailable: true
         },
         include: {
@@ -92,7 +108,7 @@ const findMatchingProviders = async (category, customerLat, customerLon) => {
         const mlResponse = await axios.post(
             `${ML_SERVICE_URL}/rank-providers`,
             { category, providers: scoredProviders },
-            { timeout: 3000 }  // 3 second timeout — fall back if ML is slow
+            { timeout: 3000 }  // 3 second timeout, fall back if ML is slow
         );
 
         const mlProviders = mlResponse.data.providers;

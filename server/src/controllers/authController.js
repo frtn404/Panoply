@@ -2,6 +2,8 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const prisma = require("../config/prisma");
 
+const ALLOWED_SELF_REGISTER_ROLES = new Set(["customer", "provider"]);
+
 // ── Input validation ───────────────────────────────────────
 const validators = {
     email: (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
@@ -10,45 +12,64 @@ const validators = {
     fullName: (val) => /^[a-zA-Z\s'-]{2,50}$/.test(val)
 };
 
+const getJwtSecret = () => {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET environment variable is required.");
+    }
+    return process.env.JWT_SECRET;
+};
+
 const register = async (req, res) => {
     try {
+        const jwtSecret = getJwtSecret();
         const { fullName, email, phone, password, role } = req.body;
 
-     // Check required fields
-if (!fullName || !email || !password) {
-    return res.status(400).json({
-        message: "Full name, email and password are required."
-    });
-}
+        // Check required fields
+        if (!fullName || !email || !password) {
+            return res.status(400).json({
+                message: "Full name, email and password are required."
+            });
+        }
 
-// Validate formats
-if (!validators.fullName(fullName)) {
-    return res.status(400).json({
-        message: "Full name must be 2-50 characters and contain only letters."
-    });
-}
+        const normalizedEmail = email.trim().toLowerCase();
+        const trimmedName = fullName.trim();
+        const normalizedPhone = typeof phone === "string" ? phone.trim() : phone;
 
-if (!validators.email(email)) {
-    return res.status(400).json({
-        message: "Please enter a valid email address."
-    });
-}
+        // Validate formats
+        if (!validators.fullName(trimmedName)) {
+            return res.status(400).json({
+                message: "Full name must be 2-50 characters and contain only letters."
+            });
+        }
 
-if (!validators.password(password)) {
-    return res.status(400).json({
-        message: "Password must be at least 8 characters with one uppercase letter and one number."
-    });
-}
+        if (!validators.email(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
 
-if (phone && !validators.phone(phone)) {
-    return res.status(400).json({
-        message: "Please enter a valid Nigerian phone number (e.g. 08012345678)."
-    });
-}
+        if (!validators.password(password)) {
+            return res.status(400).json({
+                message: "Password must be at least 8 characters with one uppercase letter and one number."
+            });
+        }
+
+        if (normalizedPhone && !validators.phone(normalizedPhone)) {
+            return res.status(400).json({
+                message: "Please enter a valid Nigerian phone number (e.g. 08012345678)."
+            });
+        }
+
+        const userRole = role ? String(role).trim().toLowerCase() : "customer";
+        if (!ALLOWED_SELF_REGISTER_ROLES.has(userRole)) {
+            return res.status(400).json({
+                message: "Role must be either 'customer' or 'provider'."
+            });
+        }
 
         // Check if email already exists
         const existingUser = await prisma.user.findUnique({
-            where: { email: email }
+            where: { email: normalizedEmail }
         });
 
         if (existingUser) {
@@ -59,24 +80,21 @@ if (phone && !validators.phone(phone)) {
 
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
-
-        const userRole = role || "customer";
         const userStatus = userRole === "provider" ? "pending" : "active";
 
         // Create user AND profile together in one transaction
         const result = await prisma.$transaction(async (tx) => {
             const user = await tx.user.create({
                 data: {
-                    fullName,
-                    email,
-                    phone,
+                    fullName: trimmedName,
+                    email: normalizedEmail,
+                    phone: normalizedPhone,
                     password: hashedPassword,
                     role: userRole,
                     status: userStatus
-
                 }
             });
-            
+
             if (userRole === "provider") {
                 await tx.providerProfile.create({
                     data: { userId: user.id }
@@ -90,8 +108,19 @@ if (phone && !validators.phone(phone)) {
             return user;
         });
 
+        const token = jwt.sign(
+            {
+                id: result.id,
+                email: result.email,
+                role: result.role
+            },
+            jwtSecret,
+            { expiresIn: "7d" }
+        );
+
         res.status(201).json({
             message: "Account created successfully.",
+            token: token,
             user: {
                 id: result.id,
                 fullName: result.fullName,
@@ -100,7 +129,6 @@ if (phone && !validators.phone(phone)) {
                 role: result.role
             }
         });
-
     } catch (error) {
         console.error("Registration error:", error.message);
         res.status(500).json({
@@ -108,8 +136,10 @@ if (phone && !validators.phone(phone)) {
         });
     }
 };
+
 const login = async (req, res) => {
     try {
+        const jwtSecret = getJwtSecret();
         const { email, password } = req.body;
 
         // Check required fields
@@ -119,26 +149,30 @@ const login = async (req, res) => {
             });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+
         // Find user by email
         const user = await prisma.user.findUnique({
-            where: { email: email }
+            where: { email: normalizedEmail }
         });
+
         // If no user found
         if (!user) {
             return res.status(401).json({
                 message: "Invalid email or password."
             });
         }
-        // Check if user is blacklisted
-const blacklisted = await prisma.blacklist.findUnique({
-    where: { userId: user.id }
-});
 
-if (blacklisted) {
-    return res.status(403).json({
-        message: `Your account has been suspended. Reason: ${blacklisted.reason}. Please contact support@panoply.ng`
-    });
-}
+        // Check if user is blacklisted
+        const blacklisted = await prisma.blacklist.findUnique({
+            where: { userId: user.id }
+        });
+
+        if (blacklisted) {
+            return res.status(403).json({
+                message: `Your account has been suspended. Reason: ${blacklisted.reason}. Please contact support@panoply.ng`
+            });
+        }
 
         // Compare submitted password against stored hash
         const passwordMatch = await bcrypt.compare(password, user.password);
@@ -156,7 +190,7 @@ if (blacklisted) {
                 email: user.email,
                 role: user.role
             },
-            process.env.JWT_SECRET,
+            jwtSecret,
             { expiresIn: "7d" }
         );
 
@@ -172,7 +206,6 @@ if (blacklisted) {
                 role: user.role
             }
         });
-
     } catch (error) {
         console.error("Login error:", error);
         res.status(500).json({
@@ -180,6 +213,7 @@ if (blacklisted) {
         });
     }
 };
+
 const getMe = async (req, res) => {
     try {
         // req.user was attached by the protect middleware
@@ -203,7 +237,6 @@ const getMe = async (req, res) => {
                 createdAt: user.createdAt
             }
         });
-
     } catch (error) {
         console.error("Get me error:", error);
         res.status(500).json({
@@ -211,6 +244,7 @@ const getMe = async (req, res) => {
         });
     }
 };
+
 module.exports = {
     register,
     login,

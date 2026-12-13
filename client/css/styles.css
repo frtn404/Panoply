@@ -373,7 +373,12 @@ nav {
 }
 .btn-book:hover { background: var(--amber2); }
 
-.page { padding: 2rem; }
+.page { 
+  padding: 2rem; 
+  max-width: 1100px;
+  width: 100%;
+  box-sizing: border-box;
+}
 
 /* ── Dashboard Stats Row ──────────────────────────────────── */
 .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
@@ -1676,4 +1681,39 @@ footer p { font-size: 0.78rem; color: var(--muted); }
 #customer-nav-items,
 #provider-nav-items {
     display: contents;
+}
+.steps-row {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 1rem 0 0.5rem;
+  gap: 0.5rem;
+}
+.step-item {
+  text-align: center;
+  flex: 1;
+}
+.step-icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--primary, #b8982a);
+  color: #000;
+  font-weight: 700;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.5rem;
+}
+.step-label {
+  font-size: 0.82rem;
+  color: #9ca3af;
+  margin:0;
+}
+.step-arrow {
+  color: #b8982a;
+  font-size: 1.2rem;
+  flex-shrink: 0;
 }

@@ -7,6 +7,7 @@ const token = localStorage.getItem('token');
 const user  = JSON.parse(localStorage.getItem('user'));
 
 if (!token || !user) window.location.href = 'login.html';
+
 function handleUnauthorized(data) {
   if (data.message === 'Invalid or expired token.') {
     localStorage.removeItem('token');
@@ -14,6 +15,7 @@ function handleUnauthorized(data) {
     window.location.href = 'login.html';
   }
 }
+
 const state = {
   svc:       'Plumbing',
   title:     '',
@@ -95,7 +97,6 @@ async function loadProviders() {
   const list = document.getElementById('providers-list');
   list.innerHTML = '<p style="color:var(--muted2);padding:1rem">Finding providers near you...</p>';
 
-  // Use a default Lagos location if geolocation not available
   const lat = 9.0579;
   const lng = 7.4951;
 
@@ -108,11 +109,11 @@ async function loadProviders() {
     const data = await res.json();
     console.log('Matching response:', data);
     console.log('Category used:', state.svc);
-    if (res.status === 401) {
-  handleUnauthorized(data);
-  return;
-}
 
+    if (res.status === 401) {
+      handleUnauthorized(data);
+      return;
+    }
 
     if (!res.ok || data.providers.length === 0) {
       list.innerHTML = '<p style="color:var(--muted2);padding:1rem">No providers found nearby. Try a different category or location.</p>';
@@ -211,18 +212,6 @@ async function handleSubmit() {
     if (!res.ok) {
       alert(data.message || 'Booking failed.');
       return;
-    }
-
-    // If provider selected, have them respond
-    if (state.providerId) {
-      await fetch(`${API_URL}/requests/${data.serviceRequest.id}/respond`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ action: 'accept' })
-      });
     }
 
     // Show success screen

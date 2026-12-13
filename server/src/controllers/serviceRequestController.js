@@ -1,5 +1,17 @@
 const prisma = require("../config/prisma");
 
+const CATEGORY_MAP = {
+  'electrical': 'Electrical',
+  'plumbing':   'Plumbing',
+  'cleaning':   'Cleaning',
+  'ac repair':  'AC_Repair',
+  'ac_repair':  'AC_Repair',
+  'carpentry':  'Carpentry',
+  'generator':  'Generator',
+  'solar':      'Solar',
+  'painting':   'Painting',
+};
+
 const createServiceRequest = async (req, res) => {
     try {
         if (req.user.role !== "customer") {
@@ -10,17 +22,21 @@ const createServiceRequest = async (req, res) => {
 
         const { category, description, address, latitude, longitude, scheduledDate } = req.body;
 
-        // Validate required fields
         if (!category || !description || !address || !latitude || !longitude || !scheduledDate) {
             return res.status(400).json({
                 message: "All fields are required: category, description, address, latitude, longitude, scheduledDate."
             });
         }
 
+        const enumCategory = CATEGORY_MAP[category.toLowerCase()];
+        if (!enumCategory) {
+            return res.status(400).json({ message: `Unknown category: ${category}` });
+        }
+
         const serviceRequest = await prisma.serviceRequest.create({
             data: {
                 customerId: req.user.id,
-                category,
+                category: enumCategory,
                 description,
                 address,
                 latitude,
@@ -46,9 +62,7 @@ const createServiceRequest = async (req, res) => {
 
     } catch (error) {
         console.error("Create service request error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
 
@@ -67,15 +81,12 @@ const getServiceRequest = async (req, res) => {
         });
 
         if (!serviceRequest) {
-            return res.status(404).json({
-                message: "Service request not found."
-            });
+            return res.status(404).json({ message: "Service request not found." });
         }
 
-        // Only the customer or assigned provider can view the request
         const isCustomer = serviceRequest.customerId === req.user.id;
         const isProvider = serviceRequest.providerId === req.user.id;
-        const isAdmin = req.user.role === "admin";
+        const isAdmin    = req.user.role === "admin";
 
         if (!isCustomer && !isProvider && !isAdmin) {
             return res.status(403).json({
@@ -87,9 +98,7 @@ const getServiceRequest = async (req, res) => {
 
     } catch (error) {
         console.error("Get service request error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
 
@@ -103,6 +112,11 @@ const getMyServiceRequests = async (req, res) => {
                 include: {
                     provider: {
                         select: { fullName: true, email: true, phone: true }
+                    },
+                    payments: {
+                        where: { status: { in: ["held", "released"] } },
+                        orderBy: { createdAt: "desc" },
+                        take: 1
                     }
                 },
                 orderBy: { createdAt: "desc" }
@@ -113,6 +127,11 @@ const getMyServiceRequests = async (req, res) => {
                 include: {
                     customer: {
                         select: { fullName: true, email: true, phone: true }
+                    },
+                    payments: {
+                        where: { status: { in: ["held", "released"] } },
+                        orderBy: { createdAt: "desc" },
+                        take: 1
                     }
                 },
                 orderBy: { createdAt: "desc" }
@@ -127,9 +146,7 @@ const getMyServiceRequests = async (req, res) => {
 
     } catch (error) {
         console.error("Get my service requests error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
 
@@ -143,9 +160,7 @@ const updateServiceRequestStatus = async (req, res) => {
         });
 
         if (!serviceRequest) {
-            return res.status(404).json({
-                message: "Service request not found."
-            });
+            return res.status(404).json({ message: "Service request not found." });
         }
 
         const isCustomer = serviceRequest.customerId === req.user.id;
@@ -157,7 +172,6 @@ const updateServiceRequestStatus = async (req, res) => {
             });
         }
 
-        // Validate status transitions
         const allowedTransitions = {
             pending:     ["cancelled"],
             assigning:   ["cancelled"],
@@ -174,13 +188,11 @@ const updateServiceRequestStatus = async (req, res) => {
             });
         }
 
-        // Build update data
         const updateData = { status };
 
         if (amount !== undefined) updateData.amount = amount;
         if (cancelReason !== undefined) updateData.cancelReason = cancelReason;
 
-        // Update completed jobs count on provider profile
         if (status === "completed" && serviceRequest.providerId) {
             await prisma.providerProfile.update({
                 where: { userId: serviceRequest.providerId },
@@ -208,11 +220,10 @@ const updateServiceRequestStatus = async (req, res) => {
 
     } catch (error) {
         console.error("Update service request error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
+
 const getAvailableRequests = async (req, res) => {
     try {
         if (req.user.role !== "provider") {
@@ -221,15 +232,12 @@ const getAvailableRequests = async (req, res) => {
             });
         }
 
-        // Get provider's category
         const providerProfile = await prisma.providerProfile.findUnique({
             where: { userId: req.user.id }
         });
 
         if (!providerProfile) {
-            return res.status(404).json({
-                message: "Provider profile not found."
-            });
+            return res.status(404).json({ message: "Provider profile not found." });
         }
 
         if (!providerProfile.isAvailable) {
@@ -238,7 +246,6 @@ const getAvailableRequests = async (req, res) => {
             });
         }
 
-        // Find pending requests matching provider's category
         const requests = await prisma.serviceRequest.findMany({
             where: {
                 category: providerProfile.category,
@@ -256,11 +263,10 @@ const getAvailableRequests = async (req, res) => {
 
     } catch (error) {
         console.error("Get available requests error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
+
 const respondToRequest = async (req, res) => {
     try {
         if (req.user.role !== "provider") {
@@ -269,8 +275,8 @@ const respondToRequest = async (req, res) => {
             });
         }
 
-        const { action } = req.body; // "accept" or "reject"
-        const requestId = parseInt(req.params.id);
+        const { action } = req.body;
+        const requestId  = parseInt(req.params.id);
 
         if (!action || !["accept", "reject"].includes(action)) {
             return res.status(400).json({
@@ -283,9 +289,7 @@ const respondToRequest = async (req, res) => {
         });
 
         if (!serviceRequest) {
-            return res.status(404).json({
-                message: "Service request not found."
-            });
+            return res.status(404).json({ message: "Service request not found." });
         }
 
         if (serviceRequest.status !== "pending" && serviceRequest.status !== "assigning") {
@@ -315,19 +319,15 @@ const respondToRequest = async (req, res) => {
         }
 
         if (action === "reject") {
-            // Keep status as pending so another provider can accept
-            return res.status(200).json({
-                message: "Request rejected."
-            });
+            return res.status(200).json({ message: "Request rejected." });
         }
 
     } catch (error) {
         console.error("Respond to request error:", error.message);
-        res.status(500).json({
-            message: "Something went wrong."
-        });
+        res.status(500).json({ message: "Something went wrong." });
     }
 };
+
 const submitQuote = async (req, res) => {
     try {
         if (req.user.role !== "provider") {
@@ -392,7 +392,7 @@ const respondToQuote = async (req, res) => {
             });
         }
 
-        const { action } = req.body; // "accept" or "reject"
+        const { action } = req.body;
         const requestId  = parseInt(req.params.id);
 
         if (!action || !["accept", "reject"].includes(action)) {
@@ -462,6 +462,7 @@ const respondToQuote = async (req, res) => {
         res.status(500).json({ message: "Something went wrong." });
     }
 };
+
 module.exports = {
     createServiceRequest,
     getServiceRequest,

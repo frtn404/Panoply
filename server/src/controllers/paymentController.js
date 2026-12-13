@@ -67,7 +67,7 @@ const initializePayment = async (req, res) => {
                     customerName: job.customer.fullName,
                     cancel_action: `http://localhost:5500/client/booking-history.html`
                 },
-                callback_url: `http://localhost:5500/client/payment-callback.html`
+                callback_url: `http://localhost:5500/client/booking-history.html`
             },
             {
                 headers: {

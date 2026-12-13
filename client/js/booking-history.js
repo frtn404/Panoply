@@ -12,18 +12,18 @@ let allJobs     = [];
 let activeFilter = 'all';
 
 document.addEventListener('DOMContentLoaded', async () => {
-// Update page title based on role
-const pageTitle = document.querySelector('h1');
-if (pageTitle && user.role === 'provider') {
-    pageTitle.innerHTML = 'My <em>jobs</em>';
-}
+    const pageTitle = document.querySelector('h1');
+    if (pageTitle && user.role === 'provider') {
+        pageTitle.innerHTML = 'My <em>jobs</em>';
+    }
     await loadJobs();
 });
+
 // Set dashboard link based on role
 const dashLink = document.getElementById('dashboard-link');
 if (dashLink) {
-    dashLink.href = user.role === 'provider' 
-        ? 'provider-dashboard.html' 
+    dashLink.href = user.role === 'provider'
+        ? 'provider-dashboard.html'
         : 'customer-dashboard.html';
 }
 
@@ -42,7 +42,6 @@ async function loadJobs() {
         allJobs = data.serviceRequests;
         renderJobs(allJobs);
 
-        // Update page subtitle
         const total     = allJobs.length;
         const active    = allJobs.filter(j => ['pending','assigning','accepted','in_progress'].includes(j.status)).length;
         const completed = allJobs.filter(j => j.status === 'completed').length;
@@ -53,8 +52,56 @@ async function loadJobs() {
             subtitle.textContent = `${total} total jobs · ${completed} completed · ${active} active · ${cancelled} cancelled`;
         }
 
+        await checkPendingPaystackReturn();
+
     } catch (err) {
         console.error('Load jobs error:', err);
+    }
+}
+
+async function checkPendingPaystackReturn() {
+    if (!localStorage.getItem('token') && sessionStorage.getItem('token_backup')) {
+        localStorage.setItem('token', sessionStorage.getItem('token_backup'));
+        localStorage.setItem('user', sessionStorage.getItem('user_backup'));
+        sessionStorage.removeItem('token_backup');
+        sessionStorage.removeItem('user_backup');
+        window.location.reload();
+        return;
+    }
+
+    const params    = new URLSearchParams(window.location.search);
+    const reference = params.get('reference') || params.get('trxref');
+
+    if (reference) {
+        try {
+            const res  = await fetch(`${API_URL}/payments/verify/${reference}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                window.history.replaceState({}, '', window.location.pathname);
+                await loadJobs();
+            }
+        } catch (err) {
+            console.error('Auto-verify error:', err);
+        }
+        return;
+    }
+
+    const pendingRef = sessionStorage.getItem('paystack_reference');
+    if (pendingRef) {
+        sessionStorage.removeItem('paystack_reference');
+        try {
+            const res  = await fetch(`${API_URL}/payments/verify/${pendingRef}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await loadJobs();
+            }
+        } catch (err) {
+            console.error('Pending payment verify error:', err);
+        }
     }
 }
 
@@ -126,13 +173,18 @@ function applyFilters(query = '') {
 
     renderJobs(filtered);
 }
+
 // ── Job detail modal ───────────────────────────────────────
 async function openJobModal(jobId) {
     const job = allJobs.find(j => j.id === jobId);
     if (!job) return;
 
-    const modal = document.getElementById('job-modal');
+    const modal   = document.getElementById('job-modal');
     const content = document.getElementById('job-modal-content');
+
+    // Check if a verified payment exists for this job
+    const hasPaid = job.payments && job.payments.length > 0;
+    const payment = hasPaid ? job.payments[0] : null;
 
     content.innerHTML = `
         <div class="modal-job-header">
@@ -147,71 +199,83 @@ async function openJobModal(jobId) {
             ${job.provider ? `<p><strong>Provider:</strong> ${job.provider.fullName}</p>` : ''}
         </div>
 
-       ${job.status === 'accepted' ? `
-<div class="otp-section" id="otp-section-${job.id}">
-    <h4 style="margin-bottom:0.75rem">Meeting Verification</h4>
-    <p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">
-        When you meet, generate OTPs to verify each other's identity.
-    </p>
-    <button class="btn-amber" onclick="generateOtp(${job.id})" id="generate-otp-btn-${job.id}">
-        Generate OTPs
-    </button>
-    <div id="otp-display-${job.id}" style="display:none;margin-top:1rem">
-        <div class="otp-box">
-            <div class="otp-label">Your OTP — show this to the ${user.role === 'customer' ? 'provider' : 'customer'}</div>
-            <div class="otp-code" id="otp-code-${job.id}">------</div>
-            <div class="otp-expiry" id="otp-expiry-${job.id}" style="font-size:0.75rem;color:var(--muted2);margin-top:0.5rem"></div>
-        </div>
-        <div style="margin-top:1rem">
-            <label style="font-size:0.85rem;color:var(--muted2);display:block;margin-bottom:0.5rem">
-                Enter ${user.role === 'customer' ? "provider's" : "customer's"} OTP
-            </label>
-            <div style="display:flex;gap:0.5rem">
-                <input type="text" id="otp-input-${job.id}" maxlength="6"
-                    placeholder="6-digit OTP"
-                    style="flex:1;padding:0.6rem 1rem;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--cream);font-size:1rem;letter-spacing:0.2em"/>
-                <button class="btn-save" onclick="verifyOtp(${job.id})">Verify</button>
+        ${job.status === 'accepted' ? `
+        <div class="otp-section" id="otp-section-${job.id}">
+            <h4 style="margin-bottom:0.75rem">Meeting Verification</h4>
+            <p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">
+                When you meet, generate OTPs to verify each other's identity.
+            </p>
+            <button class="btn-amber" onclick="generateOtp(${job.id})" id="generate-otp-btn-${job.id}">
+                Generate OTPs
+            </button>
+            <div id="otp-display-${job.id}" style="display:none;margin-top:1rem">
+                <div class="otp-box">
+                    <div class="otp-label">Your OTP — show this to the ${user.role === 'customer' ? 'provider' : 'customer'}</div>
+                    <div class="otp-code" id="otp-code-${job.id}">------</div>
+                    <div class="otp-expiry" id="otp-expiry-${job.id}" style="font-size:0.75rem;color:var(--muted2);margin-top:0.5rem"></div>
+                </div>
+                <div style="margin-top:1rem">
+                    <label style="font-size:0.85rem;color:var(--muted2);display:block;margin-bottom:0.5rem">
+                        Enter ${user.role === 'customer' ? "provider's" : "customer's"} OTP
+                    </label>
+                    <div style="display:flex;gap:0.5rem">
+                        <input type="text" id="otp-input-${job.id}" maxlength="6"
+                            placeholder="6-digit OTP"
+                            style="flex:1;padding:0.6rem 1rem;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--cream);font-size:1rem;letter-spacing:0.2em"/>
+                        <button class="btn-save" onclick="verifyOtp(${job.id})">Verify</button>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
-</div>
-` : ''}
-${(job.status === 'accepted' || job.status === 'in_progress') ? `
-<div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border)">
-    <h4 style="margin-bottom:0.75rem">Payment</h4>
-    <div id="payment-section-${job.id}">
-        <p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">
-            Pay securely via Paystack. Funds are held in escrow until job is completed.
-        </p>
-        <div style="display:flex;gap:0.75rem;align-items:center">
-            <input type="number" id="payment-amount-${job.id}" 
-                placeholder="Enter amount (₦)"
-                style="flex:1;padding:0.6rem 1rem;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--cream)"/>
-            <button class="btn-save" onclick="initiatePayment(${job.id})">Pay with Paystack</button>
+        ` : ''}
+
+        ${(job.status === 'accepted' || job.status === 'in_progress') ? `
+        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border)">
+            <h4 style="margin-bottom:0.75rem">Payment</h4>
+            ${hasPaid ? `
+                <div style="padding:1rem;background:var(--green-dim);border-radius:10px;display:flex;align-items:center;justify-content:space-between">
+                    <div>
+                        <p style="color:var(--green);font-size:0.85rem;margin:0 0 0.25rem">✓ Payment received</p>
+                        <p style="color:var(--muted2);font-size:0.8rem;margin:0">₦${payment.amount.toLocaleString()} held in escrow · releases on completion</p>
+                    </div>
+                    <div style="font-size:1.4rem;font-family:'Instrument Serif',serif;color:var(--green)">₦${payment.amount.toLocaleString()}</div>
+                </div>
+            ` : `
+                <div id="payment-section-${job.id}">
+                    <p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">
+                        Pay securely via Paystack. Funds are held in escrow until job is completed.
+                    </p>
+                    <div style="display:flex;gap:0.75rem;align-items:center">
+                        <input type="number" id="payment-amount-${job.id}"
+                            placeholder="Enter amount (₦)"
+                            style="flex:1;padding:0.6rem 1rem;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--cream)"/>
+                        <button class="btn-save" onclick="initiatePayment(${job.id})">Pay with Paystack</button>
+                    </div>
+                </div>
+            `}
         </div>
-    </div>
-</div>
-` : ''}
-${job.status === 'quoted' && user.role === 'customer' ? `
-<div style="margin-top:1.5rem;padding:1.25rem;background:var(--amber-dim);border:1px solid rgba(212,168,73,0.2);border-radius:12px">
-    <h4 style="color:var(--amber);margin-bottom:0.5rem">Quote received</h4>
-    <div style="font-size:1.8rem;font-family:'Instrument Serif',serif;color:var(--amber);margin-bottom:0.5rem">
-        ₦${job.quote?.toLocaleString() || '—'}
-    </div>
-    ${job.quoteMessage ? `<p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">"${job.quoteMessage}"</p>` : ''}
-    <p style="color:var(--muted2);font-size:0.82rem;margin-bottom:1rem">
-        Accept to confirm the provider. Reject to find another provider.
-    </p>
-    <div style="display:flex;gap:0.75rem">
-        <button class="btn-save" onclick="respondToQuote(${job.id}, 'accept')">
-            Accept ₦${job.quote?.toLocaleString()}
-        </button>
-        <button class="btn-cancel" onclick="respondToQuote(${job.id}, 'reject')" style="padding:0.6rem 1.25rem;border-radius:8px;border:1px solid var(--border);background:none;color:var(--muted2);cursor:pointer">
-            Reject quote
-        </button>
-    </div>
-</div>
-` : ''}
+        ` : ''}
+
+        ${job.status === 'quoted' && user.role === 'customer' ? `
+        <div style="margin-top:1.5rem;padding:1.25rem;background:var(--amber-dim);border:1px solid rgba(212,168,73,0.2);border-radius:12px">
+            <h4 style="color:var(--amber);margin-bottom:0.5rem">Quote received</h4>
+            <div style="font-size:1.8rem;font-family:'Instrument Serif',serif;color:var(--amber);margin-bottom:0.5rem">
+                ₦${job.quote?.toLocaleString() || '—'}
+            </div>
+            ${job.quoteMessage ? `<p style="color:var(--muted2);font-size:0.85rem;margin-bottom:1rem">"${job.quoteMessage}"</p>` : ''}
+            <p style="color:var(--muted2);font-size:0.82rem;margin-bottom:1rem">
+                Accept to confirm the provider. Reject to find another provider.
+            </p>
+            <div style="display:flex;gap:0.75rem">
+                <button class="btn-save" onclick="respondToQuote(${job.id}, 'accept')">
+                    Accept ₦${job.quote?.toLocaleString()}
+                </button>
+                <button class="btn-cancel" onclick="respondToQuote(${job.id}, 'reject')" style="padding:0.6rem 1.25rem;border-radius:8px;border:1px solid var(--border);background:none;color:var(--muted2);cursor:pointer">
+                    Reject quote
+                </button>
+            </div>
+        </div>
+        ` : ''}
 
         ${job.status === 'in_progress' ? `
         <div style="padding:1rem;background:var(--green-dim);border-radius:8px;margin-top:1rem">
@@ -229,7 +293,7 @@ function closeJobModal() {
 
 async function generateOtp(jobId) {
     try {
-        const res = await fetch(`${API_URL}/otp/${jobId}/generate`, {
+        const res  = await fetch(`${API_URL}/otp/${jobId}/generate`, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -262,7 +326,7 @@ async function verifyOtp(jobId) {
     }
 
     try {
-        const res = await fetch(`${API_URL}/otp/${jobId}/verify`, {
+        const res  = await fetch(`${API_URL}/otp/${jobId}/verify`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -285,9 +349,10 @@ async function verifyOtp(jobId) {
         console.error('Verify OTP error:', err);
     }
 }
+
 // Availability toggle for providers
 async function toggleAvail() {
-    const token = localStorage.getItem('token');
+    const token    = localStorage.getItem('token');
     const toggleEl = document.getElementById('avail-toggle');
     const labelEl  = document.getElementById('avail-label');
 
@@ -315,7 +380,8 @@ async function toggleAvail() {
     } catch (err) {
         console.error('Availability update error:', err);
     }
-} 
+}
+
 async function initiatePayment(jobId) {
     const amountInput = document.getElementById(`payment-amount-${jobId}`);
     const amount      = parseFloat(amountInput.value);
@@ -340,11 +406,12 @@ async function initiatePayment(jobId) {
             alert(data.message || 'Payment initialization failed.');
             return;
         }
-        // Backup token to sessionStorage before Paystack redirect
-            sessionStorage.setItem('token_backup', token);
-            sessionStorage.setItem('user_backup', localStorage.getItem('user'));
 
-        // Redirect to Paystack checkout
+        // Backup token + save reference before Paystack redirect
+        sessionStorage.setItem('token_backup', token);
+        sessionStorage.setItem('user_backup', localStorage.getItem('user'));
+        sessionStorage.setItem('paystack_reference', data.reference);
+
         window.location.href = data.authorization_url;
 
     } catch (err) {
@@ -352,9 +419,10 @@ async function initiatePayment(jobId) {
         console.error('Payment error:', err);
     }
 }
+
 async function respondToQuote(jobId, action) {
     try {
-        const res = await fetch(`${API_URL}/requests/${jobId}/quote-response`, {
+        const res  = await fetch(`${API_URL}/requests/${jobId}/quote-response`, {
             method: 'PATCH',
             headers: {
                 'Content-Type':  'application/json',

@@ -55,12 +55,12 @@ async function loadPendingProviders() {
     if (!container) return;
 
     try {
-        const res  = await fetch(`${API_URL}/admin/providers/pending`, {
+        const res  = await fetch(`${API_URL}/admin/providers?status=pending`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await res.json();
 
-        if (!res.ok || data.providers.length === 0) {
+        if (!res.ok || !data.providers || data.providers.length === 0) {
             container.innerHTML = '<p style="color:var(--muted2);padding:1rem">No providers awaiting verification.</p>';
             return;
         }
@@ -72,7 +72,7 @@ async function loadPendingProviders() {
                 </div>
                 <div class="p-info">
                     <h4>${p.fullName}</h4>
-                    <p>${p.email} · Registered ${new Date(p.createdAt).toLocaleDateString()}</p>
+                    <p>${p.email} · ${p.ProviderProfile?.category || 'No category'} · Registered ${new Date(p.createdAt).toLocaleDateString()}</p>
                 </div>
                 <div class="p-status p-pending">Pending</div>
                 <div class="p-actions">

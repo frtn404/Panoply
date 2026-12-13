@@ -9,6 +9,43 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/client/images/favicon-16x16.png"/>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/client/css/styles.css"/>
+<style>
+  #getting-started-card .steps-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 0 0.5rem;
+    gap: 0.5rem;
+  }
+  #getting-started-card .step-item {
+    text-align: center;
+    flex: 1;
+  }
+  #getting-started-card .step-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 50%;
+    background: #b8982a;
+    color: #000;
+    font-weight: 700;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 0.5rem;
+  }
+  #getting-started-card .step-label {
+    font-size: 0.82rem;
+    color: #9ca3af;
+    margin: 0;
+  }
+  #getting-started-card .step-arrow {
+    color: #b8982a;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+</style>
 </head>
 <body class="dash-body">
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
@@ -72,8 +109,6 @@
 </aside>
 
 <!-- MAIN -->
-<div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
-
 <div class="main">
   <div class="topbar">
     <button class="hamburger" id="hamburger" onclick="toggleSidebar()" aria-label="Toggle menu">
@@ -98,7 +133,7 @@
     <div class="stats-row">
       <div class="stat-card">
         <div class="stat-card-label">Total jobs</div>
-        <div class="stat-card-val" id ="stat-total">0</div>
+        <div class="stat-card-val" id="stat-total">0</div>
         <div class="stat-card-sub">Since joining</div>
       </div>
       <div class="stat-card">
@@ -119,7 +154,7 @@
     </div>
 
     <!-- ACTIVE JOB -->
-    <div class="active-job">
+    <div class="active-job" id="active-job-section" style="display:none">
       <div class="active-job-top">
         <div>
           <div class="active-job-tag">● Live job</div>
@@ -170,36 +205,10 @@
 
     <!-- TWO COLUMN -->
     <div class="two-col">
-      <!-- JOB HISTORY -->
-      <div class="section-card">
-        <div class="section-head">
-          <h2>Recent jobs</h2>
-          <a href="#" class="see-all">See all →</a>
-        </div>
-        <div class="job-item">
-          <div class="job-icon electrical"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-          <div class="job-info"><h4>Socket replacement</h4><p>Tunde J. · 3 days ago</p></div>
-          <div class="job-status status-done">Completed</div>
-        </div>
-        <div class="job-item">
-          <div class="job-icon plumbing"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
-          <div class="job-info"><h4>Pipe leak repair</h4><p>Chukwu A. · 1 week ago</p></div>
-          <div class="job-status status-done">Completed</div>
-        </div>
-        <div class="job-item">
-          <div class="job-icon cleaning"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
-          <div class="job-info"><h4>Deep home cleaning</h4><p>FreshSpace Co. · 2 weeks ago</p></div>
-          <div class="job-status status-done">Completed</div>
-        </div>
-        <div class="job-item">
-          <div class="job-icon ac"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></div>
-          <div class="job-info"><h4>AC gas refill</h4><p>CoolTech Ltd. · 3 weeks ago</p></div>
-          <div class="job-status status-cancelled">Cancelled</div>
-        </div>
-      </div>
 
-      <!-- RIGHT COL -->
+      <!-- LEFT COL: Quick book + Get started -->
       <div style="display:flex;flex-direction:column;gap:1.5rem">
+
         <!-- QUICK BOOK -->
         <div class="section-card">
           <div class="section-head"><h2>Quick book</h2></div>
@@ -223,26 +232,44 @@
           </div>
         </div>
 
-        <!-- NEARBY -->
+        <!-- GET STARTED (hidden once user has bookings) -->
+        <div class="section-card" id="getting-started-card">
+  <div class="section-head">
+    <div>
+      <h2>How it works</h2>
+      <p style="font-size:0.78rem;color:#9ca3af;margin:0.1rem 0 0">Book your first service in 3 easy steps</p>
+    </div>
+  </div>
+  <div class="steps-row">
+    <div class="step-item">
+      <div class="step-icon">1</div>
+      <p class="step-label">Choose a service</p>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-item">
+      <div class="step-icon">2</div>
+      <p class="step-label">Get matched to a pro</p>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step-item">
+      <div class="step-icon">3</div>
+      <p class="step-label">Track &amp; pay securely</p>
+    </div>
+  </div>
+</div>
+
+      </div>
+
+      <!-- RIGHT COL: Top rated nearby -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem">
         <div class="section-card">
           <div class="section-head"><h2>Top rated nearby</h2><a href="booking.html" class="see-all">Book →</a></div>
-          <div class="sug-item">
-            <div class="sug-icon" style="background:var(--blue-dim)"><svg viewBox="0 0 24 24" style="stroke:var(--blue)"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-            <div class="sug-info"><h4>Tunde Jimoh</h4><p>Electrician · ★ 4.8 · 1.2 km</p></div>
-            <span class="sug-arrow">→</span>
-          </div>
-          <div class="sug-item">
-            <div class="sug-icon" style="background:var(--green-dim)"><svg viewBox="0 0 24 24" style="stroke:var(--green)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
-            <div class="sug-info"><h4>Chukwu Eze</h4><p>Plumber · ★ 4.7 · 2.1 km</p></div>
-            <span class="sug-arrow">→</span>
-          </div>
-          <div class="sug-item">
-            <div class="sug-icon" style="background:var(--amber-dim)"><svg viewBox="0 0 24 24" style="stroke:var(--amber)"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
-            <div class="sug-info"><h4>FreshSpace Co.</h4><p>Cleaning · ★ 4.9 · 3.4 km</p></div>
-            <span class="sug-arrow">→</span>
+          <div id="top-providers">
+            <!-- populated by customer-dashboard.js -->
           </div>
         </div>
       </div>
+
     </div>
   </div>
 </div>

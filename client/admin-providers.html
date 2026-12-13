@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Providers — Panoply Admin</title>
+<link rel="icon" type="image/x-icon" href="/client/images/favicon.ico"/>
+<link rel="icon" type="image/png" sizes="32x32" href="/client/images/favicon-32x32.png"/>
+<link rel="icon" type="image/png" sizes="16x16" href="/client/images/favicon-16x16.png"/>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/client/css/styles.css"/>
+</head>
+<body class="dash-body">
+
+<aside class="sidebar">
+  <div class="sb-logo"><a href="index.html">pan<em>oply</em></a></div>
+  <div class="sb-user">
+    <div class="sb-avatar purple" id="sidebar-avatar">AD</div>
+    <div class="sb-user-info">
+      <p id="sidebar-name">Loading...</p>
+      <p>Admin</p>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-section-label">Overview</div>
+    <a href="admin-dashboard.html" class="sb-link">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Dashboard
+      </div>
+    </a>
+    <div class="sb-section-label">Moderation</div>
+    <a href="admin-providers.html" class="sb-link active">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Providers
+      </div>
+    </a>
+    <a href="admin-jobs.html" class="sb-link">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        All jobs
+      </div>
+    </a>
+    <a href="#" class="sb-link">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        Reviews
+      </div>
+    </a>
+    <div class="sb-section-label">Platform</div>
+    <a href="#" class="sb-link">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Analytics
+      </div>
+    </a>
+    <a href="#" class="sb-link">
+      <div class="sb-link-inner">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Settings
+      </div>
+    </a>
+  </nav>
+  <div class="sb-bottom">
+    <a href="login.html" class="sb-logout" onclick="localStorage.handleLogout()">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Log out
+    </a>
+  </div>
+</aside>
+
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<div class="main">
+  <div class="topbar">
+    <button class="hamburger" id="hamburger" onclick="toggleSidebar()" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+    <h1>Providers</h1>
+    <div class="topbar-right">
+      <div class="search-bar">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="search-input" placeholder="Search by name or email…"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="page">
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-card-label">Total Providers</div>
+      <div class="stat-card-val" id="stat-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">Active</div>
+      <div class="stat-card-val green" id="stat-active">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">Pending</div>
+      <div class="stat-card-val amber" id="stat-pending">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">Suspended</div>
+      <div class="stat-card-val" id="stat-suspended">—</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="section-card" style="margin-bottom:1.5rem;padding:1rem 1.25rem">
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+      <span style="font-size:0.8rem;color:var(--muted2);margin-right:0.25rem">Status:</span>
+      <button class="filter-btn active" data-filter="status" data-value="all" onclick="setFilter('status','all',this)">All</button>
+      <button class="filter-btn" data-filter="status" data-value="active" onclick="setFilter('status','active',this)">Active</button>
+      <button class="filter-btn" data-filter="status" data-value="pending" onclick="setFilter('status','pending',this)">Pending</button>
+      <button class="filter-btn" data-filter="status" data-value="suspended" onclick="setFilter('status','suspended',this)">Suspended</button>
+      <span style="font-size:0.8rem;color:var(--muted2);margin-left:1rem;margin-right:0.25rem">Category:</span>
+      <button class="filter-btn active" data-filter="category" data-value="all" onclick="setFilter('category','all',this)">All</button>
+      <button class="filter-btn" data-filter="category" data-value="Electrical" onclick="setFilter('category','Electrical',this)">Electrical</button>
+      <button class="filter-btn" data-filter="category" data-value="Plumbing" onclick="setFilter('category','Plumbing',this)">Plumbing</button>
+      <button class="filter-btn" data-filter="category" data-value="Cleaning" onclick="setFilter('category','Cleaning',this)">Cleaning</button>
+      <button class="filter-btn" data-filter="category" data-value="AC_Repair" onclick="setFilter('category','AC_Repair',this)">AC Repair</button>
+      <button class="filter-btn" data-filter="category" data-value="Carpentry" onclick="setFilter('category','Carpentry',this)">Carpentry</button>
+      <button class="filter-btn" data-filter="category" data-value="Generator" onclick="setFilter('category','Generator',this)">Generator</button>
+      <button class="filter-btn" data-filter="category" data-value="Solar" onclick="setFilter('category','Solar',this)">Solar</button>
+      <button class="filter-btn" data-filter="category" data-value="Painting" onclick="setFilter('category','Painting',this)">Painting</button>
+    </div>
+  </div>
+
+  <!-- Providers List -->
+  <div class="section-card">
+    <div class="section-head">
+      <h2>All providers</h2>
+      <span id="provider-count" style="font-size:0.85rem;color:var(--muted2)"></span>
+    </div>
+    <div id="providers-list">
+      <p style="color:var(--muted2);padding:1rem">Loading...</p>
+    </div>
+  </div>
+
+  </div><!-- /.page -->
+</div><!-- /.main -->
+
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg">Done</span>
+</div>
+
+<style>
+.filter-btn {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.filter-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.filter-btn:hover:not(.active) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.provider-meta {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--muted2);
+}
+.provider-meta span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+</style>
+
+<script src="/client/js/config.js"></script>
+<script src="/client/js/admin-providers.js"></script>
+</body>
+</html>
